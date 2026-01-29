@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Sistema Clínico (Offline)</title>
+
+<!-- Manifest PWA (inline) -->
+<link rel="manifest" href='data:application/manifest+json,{"name":"Sistema Clínico Profissional","short_name":"ClinicaPro","start_url":".","display":"standalone","background_color":"#0f1720","theme_color":"#06b6d4"}'>
+
+<style>
+:root{
+  --bg:#0f1720; /* dark default */
+  --card:#0b1220;
+  --muted:#94a3b8;
+  --accent:#06b6d4;
+  --accent-2:#10b981;
+  --text:#e6eef6;
+  --glass: rgba(255,255,255,0.03);
+}
+[data-theme="light"]{ --bg:#f4f7fb; --card:#ffffff; --muted:#4b5563; --accent:#0ea5a3; --accent-2:#16a34a; --text:#0b1220; --glass: rgba(11,18,32,0.04); }
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0; font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+  background:linear-gradient(180deg,var(--bg), #051223 120%);
+  color:var(--text); padding:18px;
+}
+.container{max-width:1100px;margin:0 auto}
+.header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;gap:12px;align-items:center}
+.logo{width:56px;height:56px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:flex;align-items:center;justify-content:center;font-weight:700;box-shadow:0 6px 18px rgba(2,6,23,0.5)}
+.logo span{font-size:20px}
+.hgroup h1{margin:0;font-size:18px}
+.hgroup p{margin:0;font-size:13px;color:var(--muted)}
+.controls{display:flex;gap:8px;align-items:center}
+.btn{background:var(--accent);border:none;color:var(--text);padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:600}
+.btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06)}
+.card-grid{display:grid;grid-template-columns:1fr 420px;gap:16px;margin-top:18px}
+.card{background:var(--card);border-radius:12px;padding:14px;box-shadow:0 6px 20px rgba(2,6,23,0.45)}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field{margin-top:10px}
+label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+input[type=text],input[type=number],select,textarea{width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:var(--glass);color:var(--text);font-size:14px}
+textarea{min-height:86px}
+.small{font-size:12px;color:var(--muted)}
+.checks{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:8px 10px;border-radius:999px;background:rgba(255,255,255,0.03);cursor:pointer;border:1px solid rgba(255,255,255,0.03)}
+.chip.active{background:linear-gradient(90deg,var(--accent),var(--accent-2));color:#07202a;border:none}
+.tag-list{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.tag{background:rgba(255,255,255,0.04);padding:6px 10px;border-radius:999px;font-size:13px}
+.list{max-height:480px;overflow:auto}
+.item{padding:10px;border-radius:10px;background:linear-gradient(180deg, rgba(255,255,255,0.015), transparent);margin-bottom:10px;border:1px solid rgba(255,255,255,0.02)}
+.item h4{margin:0 0 6px 0}
+.actions{display:flex;gap:8px;margin-top:10px}
+.kv{display:flex;gap:8px;flex-wrap:wrap}
+.kv b{color:var(--muted);font-weight:600}
+.footer{margin-top:14px;color:var(--muted);font-size:13px;text-align:center}
+.switch{display:inline-flex;align-items:center;gap:8px}
+.toggle{width:46px;height:26px;background:rgba(255,255,255,0.06);border-radius:20px;padding:3px;display:flex;align-items:center}
+.knob{width:20px;height:20px;border-radius:50%;background:#fff;transform:translateX(0);transition:transform .18s}
+[data-theme="light"] .knob{transform:translateX(20px)}
+.controls .search{padding:8px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:var(--glass);color:var(--text)}
+.help{font-size:12px;color:var(--muted);margin-top:6px}
+@media(max-width:900px){.card-grid{grid-template-columns:1fr;}.logo{display:none}}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div class="brand">
+      <div class="logo"><span>CP</span></div>
+      <div class="hgroup">
+        <h1>Sistema Clínico Profissional</h1>
+        <p>Offline • PWA • Registo rápido de doenças crónicas e tratamentos</p>
+      </div>
+    </div>
+
+    <div class="controls">
+      <input id="search" class="search" placeholder="Pesquisar paciente / referência" />
+      <div class="switch">
+        <div class="small">Dark / Light</div>
+        <div id="themeToggle" class="toggle" title="Alternar tema"><div class="knob"></div></div>
+      </div>
+      <button class="btn" id="exportBtn">Exportar JSON</button>
+      <button class="btn ghost" id="clearBtn">Limpar Local</button>
+    </div>
+  </div>
+
+  <div class="card-grid">
+    <!-- main form -->
+    <div class="card">
+      <h3>Registo Rápido do Paciente & Consulta</h3>
+      <div class="help">Preencha os campos principais. A referência é gerada automaticamente — podes editá-la.</div>
+
+      <div class="form-row">
+        <div class="field">
+          <label>Referência (ID Cliente)</label>
+          <input id="clientRef" type="text" placeholder="Gerada automaticamente" />
+          <div class="small">Ex: CLIN-20260129-8f3a (podes editar)</div>
+        </div>
+
+        <div class="field">
+          <label>Data da Consulta</label>
+          <input id="consultaData" type="date" />
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="field">
+          <label>Nome completo</label>
+          <input id="nome" type="text" placeholder="Nome do paciente" />
+        </div>
+
+        <div class="field">
+          <label>Idade</label>
+          <input id="idade" type="number" min="0" placeholder="Anos" />
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="field">
+          <label>Sexo</label>
+          <select id="sexo"><option value="">-- selecionar --</option><option>Masculino</option><option>Feminino</option><option>Outro</option></select>
+        </div>
+
+        <div class="field">
+          <label>Contacto (opcional)</label>
+          <input id="contacto" type="text" placeholder="Telefone / e-mail" />
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="field">
+          <label>Nome do Pai</label>
+          <input id="nomePai" type="text" placeholder="Nome do pai" />
+        </div>
+        <div class="field">
+          <label>Nome da Mãe</label>
+          <input id="nomeMae" type="text" placeholder="Nome da mãe" />
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="field">
+          <label>Província</label>
+          <select id="provincia"></select>
+        </div>
+        <div class="field">
+          <label>Distrito</label>
+          <select id="distrito"></select>
+        </div>
+      </div>
+
+      <hr style="margin:12px 0;border:none;border-top:1px solid rgba(255,255,255,0.03)" />
+
+      <div>
+        <label>Doenças Crónicas (selecione uma ou mais)</label>
+        <div id="doencas" class="checks"></div>
+      </div>
+
+      <div style="margin-top:10px">
+        <label>Tipo de Tratamento</label>
+        <select id="tipoTratamento"><option value="Medicamento">Medicamento</option><option value="Terapia">Terapia</option><option value="Cirurgia">Cirurgia</option><option value="Outro">Outro</option></select>
+      </div>
+
+      <div style="margin-top:10px">
+        <label>Medicamentos / Observações (adicione um por vez)</label>
+        <div style="display:flex;gap:8px"><input id="medInput" placeholder="Ex: Metformina 500mg" /><button class="btn" id="addMed">Adicionar</button></div>
+        <div id="medList" class="tag-list"></div>
+      </div>
+
+      <div style="margin-top:10px">
+        <label>Anotações Clínicas / Diagnóstico</label>
+        <textarea id="diagnostico" placeholder="Observações clínicas..."></textarea>
+      </div>
+
+      <div style="margin-top:10px;display:flex;gap:8px;align-items:center">
+        <div>
+          <label>Registro de Tempo da Consulta</label>
+          <div style="display:flex;gap:6px;margin-top:6px">
+            <button class="btn" id="startBtn">Iniciar</button>
+            <button class="btn ghost" id="endBtn">Finalizar</button>
+            <div class="small" id="tempoDisplay">Duração: 00:00:00</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="actions" style="margin-top:12px">
+        <button class="btn" id="saveRecord">Guardar Registo</button>
+        <button class="btn ghost" id="novoPaciente">Novo / Limpar Formulário</button>
+      </div>
+
+    </div>
+
+    <!-- painel lateral: listas e filtros -->
+    <div class="card">
+      <h3>Registos & Pesquisa</h3>
+      <div class="help">Resultados guardados localmente. Usa a pesquisa para filtrar por nome ou referência.</div>
+
+      <div style="margin-top:12px">
+        <label>Filtrar por Província</label>
+        <select id="filterProvincia"><option value="">Todas</option></select>
+      </div>
+
+      <div class="list" id="registos"></div>
+
+      <div class="footer">Total registos: <span id="total">0</span></div>
+    </div>
+
+  </div>
+
+  <div class="footer">Sugestão: instala como app (PWA) para usar em tablets nos postos de saúde.</div>
+</div>
+
+<script>
+// --- dados estáticos (exemplos de províncias e alguns distritos) ---
+const PROVINCIAS = {
+  "Nampula": ["Nacala-Porto","Nampula","Mecuburi"],
+  "Maputo": ["Cidade de Maputo","Boane","Matola"],
+  "Sofala": ["Beira","Dondo","Nhamatanda"],
+  "Zambézia": ["Quelimane","Mocuba","Maganja da Costa"]
+};
+
+const DOENCAS = [
+  'Diabetes Tipo 2', 'Hipertensão Arterial', 'Asma', 'DPOC', 'Insuficiência Renal Crónica', 'Doença Cardíaca', 'VIH/SIDA', 'Cancro', 'Doença de Alzheimer', 'Outra'
+];
+
+// --- estado ---
+let registos = JSON.parse(localStorage.getItem('registos')) || [];
+let consultaTimer = null; let startTime = null; let duration = 0;
+let meds = [];
+
+// --- utilitários ---
+function uid(){
+  return 'CLIN-' + new Date().toISOString().slice(0,10).replace(/-/g,'') + '-' + Math.random().toString(36).slice(2,8).toUpperCase();
+}
+
+function formatDuration(ms){
+  const s = Math.floor(ms/1000)%60; const m = Math.floor(ms/60000)%60; const h = Math.floor(ms/3600000);
+  return [h,m,s].map(n=>String(n).padStart(2,'0')).join(':');
+}
+
+// --- DOM references ---
+const provinciaEl = document.getElementById('provincia');
+const distritoEl = document.getElementById('distrito');
+const doencasEl = document.getElementById('doencas');
+const medInput = document.getElementById('medInput');
+const medList = document.getElementById('medList');
+const addMed = document.getElementById('addMed');
+const startBtn = document.getElementById('startBtn');
+const endBtn = document.getElementById('endBtn');
+const tempoDisplay = document.getElementById('tempoDisplay');
+const clientRef = document.getElementById('clientRef');
+const consultaData = document.getElementById('consultaData');
+const saveRecord = document.getElementById('saveRecord');
+const novoPaciente = document.getElementById('novoPaciente');
+const registosEl = document.getElementById('registos');
+const totalEl = document.getElementById('total');
+const searchEl = document.getElementById('search');
+const exportBtn = document.getElementById('exportBtn');
+const clearBtn = document.getElementById('clearBtn');
+const themeToggle = document.getElementById('themeToggle');
+const filterProvincia = document.getElementById('filterProvincia');
+
+// --- inicialização ---
+function init(){
+  // preencher províncias
+  for(const p of Object.keys(PROVINCIAS)){
+    const o=document.createElement('option');o.value=p;o.textContent=p;provinciaEl.appendChild(o);
+    const f=document.createElement('option');f.value=p;f.textContent=p;filterProvincia.appendChild(f);
+  }
+  provinciaEl.addEventListener('change', onProvinciaChange);
+  onProvinciaChange();
+
+  // doenças
+  DOENCAS.forEach(d=>{
+    const btn=document.createElement('div');btn.className='chip';btn.textContent=d;btn.dataset.value=d;
+    btn.addEventListener('click', ()=>btn.classList.toggle('active'));
+    doencasEl.appendChild(btn);
+  });
+
+  // med
+  addMed.addEventListener('click', addMedItem);
+  medInput.addEventListener('keypress', e=>{ if(e.key==='Enter'){ e.preventDefault(); addMedItem(); } });
+
+  // data default
+  consultaData.value = new Date().toISOString().slice(0,10);
+  clientRef.value = uid();
+
+  // botões timer
+  startBtn.addEventListener('click', startConsulta);
+  endBtn.addEventListener('click', endConsulta);
+
+  saveRecord.addEventListener('click', onSave);
+  novoPaciente.addEventListener('click', clearForm);
+  searchEl.addEventListener('input', renderList);
+  exportBtn.addEventListener('click', exportJSON);
+  clearBtn.addEventListener('click', clearLocal);
+
+  // theme
+  const theme = localStorage.getItem('theme') || 'dark'; document.documentElement.setAttribute('data-theme', theme);
+  themeToggle.addEventListener('click', ()=>{
+    const current = document.documentElement.getAttribute('data-theme')||'dark';
+    const next = current==='dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem('theme', next);
+  });
+
+  // filter province change
+  filterProvincia.addEventListener('change', renderList);
+
+  renderList();
+}
+
+function onProvinciaChange(){
+  const p = provinciaEl.value;
+  distritoEl.innerHTML='';
+  if(!p){ districtPlaceholder(); return; }
+  const options = PROVINCIAS[p] || [];
+  const empty = document.createElement('option'); empty.value=''; empty.textContent='-- selecionar --'; distritoEl.appendChild(empty);
+  options.forEach(d=>{ const o=document.createElement('option');o.value=d;o.textContent=d;distritoEl.appendChild(o); });
+}
+function districtPlaceholder(){ const o=document.createElement('option'); o.value=''; o.textContent='Selecione uma província'; distritoEl.appendChild(o); }
+
+function addMedItem(){ const v = medInput.value.trim(); if(!v) return; meds.push(v); medInput.value=''; renderMeds(); }
+function renderMeds(){ medList.innerHTML = ''; meds.forEach((m,i)=>{ const t=document.createElement('div'); t.className='tag'; t.innerHTML = `${m} <button data-i='${i}' style='margin-left:8px;background:none;border:none;color:var(--muted);cursor:pointer'>✕</button>`; medList.appendChild(t); t.querySelector('button').addEventListener('click', ()=>{ meds.splice(i,1); renderMeds(); }); }); }
+
+function startConsulta(){ if(startTime) return; startTime = Date.now(); tempoDisplay.textContent = 'Duração: 00:00:00';
+  consultaTimer = setInterval(()=>{ duration = Date.now() - startTime; tempoDisplay.textContent = 'Duração: ' + formatDuration(duration); }, 500); }
+function endConsulta(){ if(!startTime) return; clearInterval(consultaTimer); duration = Date.now() - startTime; tempoDisplay.textContent = 'Duração: ' + formatDuration(duration); startTime = null; consultaTimer = null; }
+
+function onSave(){
+  // validações mínimas
+  if(!nome.value.trim()){ alert('Nome do paciente obrigatório'); return; }
+  if(!idade.value){ alert('Idade obrigatória'); return; }
+
+  const selectedDoencas = Array.from(doencasEl.querySelectorAll('.chip.active')).map(c=>c.dataset.value);
+  const obj = {
+    id: clientRef.value || uid(),
+    nome: nome.value.trim(),
+    idade: Number(idade.value),
+    sexo: sexo.value,
+    contacto: contacto.value.trim(),
+    pai: nomePai.value.trim(),
+    mae: nomeMae.value.trim(),
+    provincia: provincia.value, distrito: distrito.value,
+    doencas: selectedDoencas,
+    tipoTratamento: tipoTratamento.value,
+    medicamentos: meds.slice(),
+    diagnostico: diagnostico.value.trim(),
+    dataConsulta: consultaData.value,
+    duracaoMs: duration || 0,
+    createdAt: new Date().toISOString()
+  };
+
+  registos.unshift(obj);
+  localStorage.setItem('registos', JSON.stringify(registos));
+  alert('Registo guardado com sucesso');
+  clearForm(); renderList();
+}
+
+function clearForm(){ clientRef.value = uid(); nome.value=''; idade.value=''; sexo.value=''; contacto.value=''; nomePai.value=''; nomeMae.value=''; provincia.value=''; onProvinciaChange(); doencasEl.querySelectorAll('.chip').forEach(c=>c.classList.remove('active')); meds=[]; renderMeds(); diagnostico.value=''; consultaData.value = new Date().toISOString().slice(0,10); duration=0; tempoDisplay.textContent='Duração: 00:00:00'; }
+
+function renderList(){
+  const q = searchEl.value.toLowerCase(); const provFilter = filterProvincia.value;
+  const list = registos.filter(r=>{
+    if(provFilter && r.provincia!==provFilter) return false;
+    if(!q) return true;
+    return (r.nome && r.nome.toLowerCase().includes(q)) || (r.id && r.id.toLowerCase().includes(q));
+  });
+  totalEl.textContent = list.length;
+  registosEl.innerHTML = list.map(r=>`
+    <div class='item'>
+      <h4>${r.nome} <span style='font-size:12px;color:var(--muted);margin-left:8px'>${r.id}</span></h4>
+      <div class='kv'><div><b>Idade:</b> ${r.idade} anos</div><div><b>Sexo:</b> ${r.sexo || '-'} </div></div>
+      <div class='kv' style='margin-top:6px'><div><b>Província:</b> ${r.provincia || '-'} </div><div><b>Distrito:</b> ${r.distrito || '-'}</div></div>
+      <div style='margin-top:8px'><b>Doenças:</b> ${r.doencas.length? r.doencas.join(', '): '-'}</div>
+      <div style='margin-top:6px'><b>Medicamentos:</b> ${r.medicamentos.length? r.medicamentos.join(', '): '-'}</div>
+      <div style='margin-top:6px'><b>Data:</b> ${r.dataConsulta} • <b>Duração:</b> ${formatDuration(r.duracaoMs)}</div>
+      <div style='margin-top:8px' class='actions'>
+        <button class='btn' onclick="viewRecord('${r.id}')">Ver</button>
+        <button class='btn ghost' onclick="deleteRecord('${r.id}')">Apagar</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function viewRecord(id){ const r = registos.find(x=>x.id===id); if(!r) return alert('Registo não encontrado');
+  // popular o formulário para edição (modo rápido)
+  clientRef.value = r.id; nome.value = r.nome; idade.value = r.idade; sexo.value = r.sexo; contacto.value = r.contacto; nomePai.value = r.pai; nomeMae.value = r.mae; provincia.value = r.provincia; onProvinciaChange(); distrito.value = r.distrito;
+  doencasEl.querySelectorAll('.chip').forEach(c=> c.classList.toggle('active', r.doencas.includes(c.dataset.value)) ); meds = r.medicamentos.slice(); renderMeds(); tipoTratamento.value = r.tipoTratamento || 'Medicamento'; diagnostico.value = r.diagnostico || ''; consultaData.value = r.dataConsulta || new Date().toISOString().slice(0,10); duration = r.duracaoMs || 0; tempoDisplay.textContent = 'Duração: ' + formatDuration(duration); window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function deleteRecord(id){ if(!confirm('Apagar este registo?')) return; registos = registos.filter(r=>r.id!==id); localStorage.setItem('registos', JSON.stringify(registos)); renderList(); }
+
+function exportJSON(){ const blob = new Blob([JSON.stringify(registos, null, 2)], {type:'application/json'}); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download='registos_clinicos.json'; a.click(); URL.revokeObjectURL(url); }
+
+function clearLocal(){ if(!confirm('Limpar todos os registos guardados localmente?')) return; registos=[]; localStorage.removeItem('registos'); renderList(); }
+
+// expose small functions for inline onclick
+window.viewRecord = viewRecord; window.deleteRecord = deleteRecord;
+
+init();
+</script>
+
+<script>
+// inline service worker registration (very simple)
+if('serviceWorker' in navigator){
+  const sw = `self.addEventListener('install', e=>self.skipWaiting());
+  self.addEventListener('fetch', e=>{ e.respondWith(fetch(e.request).catch(()=>caches.match(e.request))); });`;
+  const blob = new Blob([sw],{type:'text/javascript'}); const swURL = URL.createObjectURL(blob); navigator.serviceWorker.register(swURL).catch(()=>{});
+}
+</script>
+</body>
+</html>
